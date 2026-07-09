@@ -1,0 +1,106 @@
+// Smart Blind Assistance Glasses
+// Arduino UNO + 2 HC-SR04 + 3 Buzzers
+
+#define LEFT_TRIG 2
+#define LEFT_ECHO 3
+
+#define RIGHT_TRIG 4
+#define RIGHT_ECHO 5
+
+#define LEFT_BUZZER 6
+#define RIGHT_BUZZER 7
+#define CENTER_BUZZER 8
+
+const int MAX_DETECT_CM = 150;
+const int EMERGENCY_CM = 25;
+const int READ_INTERVAL = 80;
+
+long readUltrasonicCm(int trigPin, int echoPin)
+{
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  long duration = pulseIn(echoPin, HIGH, 30000);
+
+  if(duration == 0)
+      return MAX_DETECT_CM + 1;
+
+  return duration * 0.034 / 2;
+}
+
+void handleSideBuzzer(int buzzerPin, long distance)
+{
+  if(distance > MAX_DETECT_CM)
+  {
+    noTone(buzzerPin);
+    return;
+  }
+
+  if(distance < 20)
+  {
+    tone(buzzerPin,1000);
+  }
+  else if(distance < 50)
+  {
+    tone(buzzerPin,1000);
+    delay(100);
+    noTone(buzzerPin);
+    delay(100);
+  }
+  else if(distance < 100)
+  {
+    tone(buzzerPin,1000);
+    delay(60);
+    noTone(buzzerPin);
+    delay(250);
+  }
+  else
+  {
+    noTone(buzzerPin);
+  }
+}
+
+void setup()
+{
+  pinMode(LEFT_TRIG, OUTPUT);
+  pinMode(LEFT_ECHO, INPUT);
+
+  pinMode(RIGHT_TRIG, OUTPUT);
+  pinMode(RIGHT_ECHO, INPUT);
+
+  pinMode(LEFT_BUZZER, OUTPUT);
+  pinMode(RIGHT_BUZZER, OUTPUT);
+  pinMode(CENTER_BUZZER, OUTPUT);
+
+  Serial.begin(9600);
+}
+
+void loop()
+{
+  long leftDistance = readUltrasonicCm(LEFT_TRIG, LEFT_ECHO);
+  long rightDistance = readUltrasonicCm(RIGHT_TRIG, RIGHT_ECHO);
+
+  Serial.print("Left: ");
+  Serial.print(leftDistance);
+  Serial.print(" cm   Right: ");
+  Serial.println(rightDistance);
+
+  handleSideBuzzer(LEFT_BUZZER, leftDistance);
+  handleSideBuzzer(RIGHT_BUZZER, rightDistance);
+
+  // Emergency warning if obstacle is very close
+  if(leftDistance < EMERGENCY_CM || rightDistance < EMERGENCY_CM)
+  {
+    tone(CENTER_BUZZER,1200);
+  }
+  else
+  {
+    noTone(CENTER_BUZZER);
+  }
+
+  delay(READ_INTERVAL);
+}
